@@ -5,9 +5,9 @@ from llama_index.core import SimpleDirectoryReader
 from llama_index.core.node_parser import MarkdownNodeParser
 from llama_index.core.text_splitter import TokenTextSplitter
 from pydantic import Field
-from pymilvus import MilvusClient, model
+from pymilvus import MilvusClient
 
-from utils import (
+from .utils import (
     COLLECTION_NAME,
     Entity,
     INDEX_DATA_PATH,
@@ -27,13 +27,25 @@ mcp = FastMCP(
 )
 
 
-if not os.path.exists(INDEX_DATA_PATH):
-    os.makedirs(INDEX_DATA_PATH)
-milvus_client = MilvusClient(os.path.join(INDEX_DATA_PATH, "milvus_markdown.db"))
-embedding_fn = model.DefaultEmbeddingFunction()
+# Lazy initialization to avoid import errors
+_milvus_client = None
+_embedding_fn = None
+
+
+def get_milvus_client():
+    global _milvus_client, _embedding_fn
+    if _milvus_client is None:
+        from pymilvus import model
+
+        if not os.path.exists(INDEX_DATA_PATH):
+            os.makedirs(INDEX_DATA_PATH)
+        _milvus_client = MilvusClient(os.path.join(INDEX_DATA_PATH, "milvus_markdown.db"))
+        _embedding_fn = model.DefaultEmbeddingFunction()
+    return _milvus_client, _embedding_fn
 
 
 def search(query: str, k: int) -> list[list[SearchResult]]:
+    milvus_client, embedding_fn = get_milvus_client()
     query_vectors = embedding_fn.encode_queries([query])
     res = milvus_client.search(
         collection_name=COLLECTION_NAME,
@@ -56,6 +68,7 @@ async def index_documents(
     force_reindex: bool = Field(False, description="Force reindex"),
 ):
     # TODO: Implement Client Elicitation when it is available in Popular clients
+    milvus_client, embedding_fn = get_milvus_client()
     target_path = os.path.join(current_working_directory, directory)
 
     if not os.path.exists(target_path):
@@ -153,11 +166,17 @@ async def search_documents(
     tags={"clear", "reset"},
 )
 async def clear_index():
+    milvus_client, _ = get_milvus_client()
     ensure_collection(milvus_client)
     res = milvus_client.delete(collection_name=COLLECTION_NAME, filter="id >= 0")
     update_tracking_file([], is_clear=True)
     return res
 
 
-if __name__ == "__main__":
+def main():
+    """Entry point for the MCP server."""
     mcp.run(transport="stdio")
+
+
+if __name__ == "__main__":
+    main()

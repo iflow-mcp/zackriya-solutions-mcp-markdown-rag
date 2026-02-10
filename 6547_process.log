@@ -1,0 +1,13 @@
+[2026-02-10] 项目分析开始
+项目：MCP-Markdown-RAG
+类型：Python MCP Server
+使用SDK：fastmcp
+协议：stdio
+
+[2026-02-10] 本地测试通过
+工具数量：3
+工具列表：
+- index_documents: Index Markdown files for semantic search using Milvus.
+- search_documents: Search for semantically relevant documents based on query
+- clear_index: Clear the vector database's collection and reset the tracking file
+启动命令：uvx --from iflow-mcp_zackriya_solutions_mcp-markdown-rag iflow-mcp-zackriya-solutions-mcp-markdown-rag
